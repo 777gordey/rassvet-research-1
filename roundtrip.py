@@ -24,12 +24,12 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def request(path, data=None):
+    if data is not None or path!='/api/whoami-v2':
+        raise PermissionError('Dataset access disabled')
     token = os.environ['HUB_WRITE']
     if not token:
         raise ValueError()
     headers = {'Authorization':'Bearer '+token, 'User-Agent':'private-fixture-check/1'}
-    if data is not None:
-        headers['Content-Type']='application/x-ndjson'
     req=Request('https://huggingface.co'+path, data=data, headers=headers)
     with build_opener(NoRedirect()).open(req,timeout=20) as response:
         value=response.read(LIMIT+1)
@@ -82,34 +82,7 @@ def run():
     if auth.get('isPro') is not False:
         print('Stop: no confirmed free personal tier.')
         raise ValueError()
-    print('Personal free account verified.',flush=True)
-    repo=owner+'/lake-test'
-    url='/api/datasets/'+repo
-    info=json.loads(request(url))
-    parent=require_private(info,repo)
-    print('Private dataset confirmed.',flush=True)
-    existing={f['rfilename'] for f in info['siblings']}
-    collisions=existing.intersection(fixtures)
-    if collisions and collisions!=set(fixtures):
-        raise ValueError()
-    if not collisions:
-        print('No existing fixture paths. Submitting one atomic commit.',flush=True)
-        result=json.loads(request(url+'/commit/main',build_commit(fixtures,parent)))
-        revision=result['commitOid']
-    else:
-        print('Existing fixture paths. Read-only verification.',flush=True)
-        revision=parent
-    if not re.fullmatch('[a-f0-9]{40}',revision):
-        raise ValueError()
-    current=json.loads(request(url+'/revision/'+revision))
-    if require_private(current,repo)!=revision:
-        raise ValueError()
-    for path,data in fixtures.items():
-        received=request('/datasets/'+repo+'/raw/'+revision+'/'+path)
-        if received!=data:
-            raise ValueError()
-        print('Verified',path.split('/')[-1],len(received),sha256(received).hexdigest())
-    print('Private readback complete. Revision fingerprint',sha256(revision.encode()).hexdigest())
+    raise PermissionError('Destination and overall free capacity remain unverified')
 
 
 if __name__=='__main__':

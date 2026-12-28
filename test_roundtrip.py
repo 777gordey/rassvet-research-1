@@ -26,3 +26,19 @@ class RoundTrip(unittest.TestCase):
                     rt.run()
                 self.assertEqual(req.call_count,1)
 
+
+    @patch.object(rt,'inventory',return_value={rt.DEST+'file':b'a'})
+    def test_free_account_does_not_authorize_dataset(self,_):
+        for name in ('test','other'):
+            who=dict(type='user',name=name,isPro=False)
+            with patch.object(rt,'request',return_value=json.dumps(who)) as req:
+                with self.assertRaises(PermissionError):
+                    rt.run()
+                req.assert_called_once_with('/api/whoami-v2')
+
+    def test_no_dataset_request_or_post(self):
+        with patch.object(rt,'build_opener') as opener:
+            for path,data in [('/api/datasets/test/lake-test',None),('/api/whoami-v2',b'x')]:
+                with self.assertRaises(PermissionError):
+                    rt.request(path,data)
+            opener.assert_not_called()
