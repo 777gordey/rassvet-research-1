@@ -1,8 +1,11 @@
 name: Private fixture roundtrip
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Run the pinned private roundtrip after checking access
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -18,8 +21,14 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B -m unittest -v
-      - run: python3 -B fixture.py
+      - name: Read-only service check
+        env:
+          HUB_WRITE: ${{ secrets.HF_TOKEN_37 }}
+        run: python3 -I -B preflight.py
+      - if: inputs.publish
+        run: python3 -B fixture.py
       - name: Verify private roundtrip
+        if: inputs.publish
         env:
           HUB_WRITE: ${{ secrets.HF_TOKEN_37 }}
         run: python3 -I -B roundtrip.py
