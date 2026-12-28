@@ -1,0 +1,25 @@
+name: Private fixture roundtrip
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fixture-roundtrip
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest -v
+      - run: python3 -B fixture.py
+      - name: Verify private roundtrip
+        env:
+          HUB_WRITE: ${{ secrets.HF_TOKEN_37 }}
+        run: python3 -I -B roundtrip.py
